@@ -28,26 +28,32 @@ cfg = json.loads((root / a.family / "profiles.json").read_text(encoding="utf8"))
 if a.family == "iq2":
     if a.profile == "38a":
         a.profile = "1m"
-    elif a.profile in ("38b", "38b-sparse", "38c"):
+    elif a.profile in ("38b", "38b-sparse", "38c", "38c-fastpp"):
         a.profile = "1m-" + a.profile
 if a.profile not in cfg["presets"]:
     ap.error("Choose from " + ", ".join(cfg["presets"]))
 p = cfg["presets"][a.profile]
+preset_env_override = {}
 if "base" in p:
     if a.long_cache:
         ap.error("This profile already selects its cache mode. Use 1m for custom modes.")
     a.long_cache = p["long_cache"]
+    preset_env_override = dict(p.get("env", {}))
     p = cfg["presets"][p["base"]]
+elif "long_cache" in p and not a.long_cache:
+    a.long_cache = p["long_cache"]
+    preset_env_override = dict(p.get("env", {}))
 if a.long_cache:
     a.long_cache = {"all": "38b-sparse", "38b": "question"}.get(a.long_cache, a.long_cache)
 settings = dict(p["env"])
 if a.long_cache:
-    if a.family != "iq2" or a.profile not in ("1m", "1m-38b", "1m-38b-sparse", "1m-38c"):
+    if a.family != "iq2" or a.profile not in ("1m", "1m-38b", "1m-38b-sparse", "1m-38c", "1m-38c-fastpp"):
         ap.error("--long-cache is only available for IQ2 1m")
     modes = cfg.get("long_cache", {})
     if a.long_cache not in modes:
         ap.error("Unknown long-cache mode. Choose from " + ", ".join(modes))
     settings.update(modes[a.long_cache])
+    settings.update(preset_env_override)
 if a.adaptive_refresh is not None:
     if a.long_cache != "38c":
         ap.error("--adaptive-refresh requires IQ2 38c")
